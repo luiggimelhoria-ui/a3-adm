@@ -182,7 +182,7 @@ dialog::backdrop{background:rgba(10,14,35,.55)}
 .resumo-imp b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
 .resumo-imp span{font-size:12px;color:var(--muted)}
 .msg{padding:10px 12px;border-radius:8px;font-size:13px}
-.msg.ok{background:var(--ok-bg);color:var(--ok)}.msg.bad{background:var(--bad-bg);color:var(--bad)}.msg.warn{background:var(--warn-bg);color:var(--warn)}
+.msg.ok{background:var(--ok-bg);color:var(--ok)}.msg.bad{background:var(--bad-bg);color:var(--bad)}.msg.warn{background:var(--warn-bg);color:var(--warn)}.msg.info{background:var(--surface-2);color:var(--ink-2)}
 .erros-imp{max-height:150px;overflow:auto;font-size:12px;color:var(--bad);display:flex;flex-direction:column;gap:2px}
 .imp-rod{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .aviso{background:var(--bad-bg);color:var(--bad);padding:12px 16px;border-radius:10px;display:none}
@@ -302,14 +302,14 @@ dialog::backdrop{background:rgba(10,14,35,.55)}
 
 <dialog id="detalhe"></dialog>
 <dialog id="importar">
-  <div class="dlg-cab"><div><h3>Atualizar base de auditorias</h3><p>Envie o Excel exportado do Microsoft Forms. Respostas que já existem são atualizadas, não duplicadas.</p></div><button class="btn" id="fechar-imp">Fechar</button></div>
+  <div class="dlg-cab"><div><h3>Atualizar base de auditorias</h3><p>Envie o Excel exportado do Microsoft Forms. A base fica igual ao Forms: respostas novas entram, as existentes são atualizadas e as excluídas do Forms saem.</p></div><button class="btn" id="fechar-imp">Fechar</button></div>
   <div class="imp">
     <div id="area-arquivo" style="display:flex;flex-direction:column;gap:12px">
             <div class="soltar" id="soltar" tabindex="0">Arraste o Excel aqui ou <b>clique para escolher</b><br><small style="color:var(--muted)">.xlsx exportado do Forms (“Abrir no Excel”)</small></div>
       <input type="file" id="arquivo" accept=".xlsx,.xls,.csv" hidden>
       <div class="modo-imp" id="modo-imp">
-        <label><input type="radio" name="modo-imp" value="somar" checked><span><b>Adicionar e atualizar</b><small>Mantém o que já está na base; respostas com o mesmo ID são atualizadas.</small></span></label>
-        <label><input type="radio" name="modo-imp" value="substituir"><span><b>Substituir toda a base por este arquivo</b><small>Apaga tudo o que está na base e deixa só o que vier no arquivo. Use quando mudar o Forms (ex.: tirar uma pergunta).</small></span></label>
+        <label><input type="radio" name="modo-imp" value="sincronizar" checked><span><b>Deixar a base igual ao Forms</b><small>Inclui as novas, atualiza as existentes e remove as auditorias que foram excluídas do Forms (fica uma cópia de segurança).</small></span></label>
+        <label><input type="radio" name="modo-imp" value="somar"><span><b>Só adicionar e atualizar</b><small>Não remove nada da base. Use para enviar um arquivo parcial, com só parte das respostas.</small></span></label>
       </div>
       <div id="previa"></div>
       <div class="imp-rod"><span id="imp-status" style="font-size:12px;color:var(--muted)"></span><button class="btn btn-prim" id="enviar" disabled>Enviar para a base</button></div>
@@ -595,7 +595,7 @@ const chave = t => String(t ?? "").normalize("NFD").replace(/[̀-ͯ]/g,"").repla
 const CAMPOS = {"id":"resposta_id","hora de inicio":"inicio","hora de conclusao":"conclusao","email":"email","nome":"nome",
   "auditor_nome":"auditor_nome","planta":"planta","area":"area","equipamento":"equipamento","equipamento2":"equipamento","informe a tag do equipamento":"tag","tag":"tag"};
 TITULOS.forEach((t,i) => { CAMPOS[chave(t)] = qcol(i+1); CAMPOS[qcol(i+1)] = qcol(i+1); });
-const imp = {linhas:[], faltam:[]};
+const imp = {linhas:[], faltam:[], sairao:[]};
 
 // Reconhece a coluna mesmo se o título mudar um pouco no Forms: primeiro o título
 // exato; depois, uma pergunta cujo título começa a coluna (ou vice-versa), ex.:
@@ -672,7 +672,9 @@ async function prepararArquivo(arquivo){
   const faltam = TITULOS.map((t,i)=>colunas.has(qcol(i+1)) ? null : t).filter(Boolean);
   imp.faltam = imp.linhas.length ? faltam : [];
   const existentes = new Set(estado.dados.map(r => String(r.resposta_id)));
+  const noArquivo = new Set(imp.linhas.map(l => String(l.resposta_id)));
   const novas = imp.linhas.filter(l => !existentes.has(String(l.resposta_id))).length;
+  imp.sairao = imp.linhas.length ? estado.dados.filter(r => !noArquivo.has(String(r.resposta_id))) : [];
 
   previa.innerHTML = `
     <div class="resumo-imp">
@@ -680,7 +682,7 @@ async function prepararArquivo(arquivo){
       <div><b>${imp.linhas.length - novas}</b><span>já na base (serão atualizadas)</span></div>
       <div><b style="color:${erros.length?"var(--bad)":"inherit"}">${erros.length}</b><span>com erro (serão ignoradas)</span></div>
     </div>
-    <div id="aviso-substituir"></div>
+    <div id="aviso-sincronizar"></div>
     ${faltam.length && imp.linhas.length ? `<div class="msg warn">Colunas não encontradas no arquivo: ${faltam.map(esc).join(", ")}. Essas notas ficarão em branco e contam 0 ponto. Confira se o título da pergunta mudou no Forms.</div>` : ""}
     ${erros.length ? `<div class="erros-imp">${erros.slice(0,50).map(e=>`<span>${esc(e)}</span>`).join("")}${erros.length>50?`<span>… e mais ${erros.length-50}</span>`:""}</div>` : ""}
     ${!imp.linhas.length ? `<div class="msg bad">Nenhuma resposta válida encontrada. Confira se é o Excel exportado do Forms.</div>` : ""}`;
@@ -688,16 +690,17 @@ async function prepararArquivo(arquivo){
 }
 
 const modoImp = () => document.querySelector('input[name="modo-imp"]:checked').value;
+const descAuditoria = r => [r.equipamento, r.area, r.planta].filter(Boolean).join(" · ") + (r.conclusao ? ` (${String(r.conclusao).slice(0,10).split("-").reverse().join("/")})` : "") + ` — ID ${r.resposta_id}`;
 
 function atualizarBotaoEnviar(){
-  const demo = modoDemo(), subst = modoImp() === "substituir";
+  const demo = modoDemo(), sinc = modoImp() === "sincronizar";
   $("#enviar").disabled = !imp.linhas.length || demo;
-  $("#enviar").textContent = subst ? "Substituir a base" : "Enviar para a base";
-  $("#enviar").classList.toggle("btn-perigo", subst); $("#enviar").classList.toggle("btn-prim", !subst);
+  $("#enviar").textContent = "Enviar para a base";
   $("#apagar-tudo").disabled = demo || !estado.dados.length;
-  const aviso = $("#aviso-substituir");
-  if (aviso) aviso.innerHTML = subst && imp.linhas.length
-    ? `<div class="msg warn">As <b>${estado.dados.length}</b> auditoria(s) que estão hoje na base serão removidas (com cópia de segurança) e substituídas pelas <b>${imp.linhas.length}</b> deste arquivo.</div>` : "";
+  const aviso = $("#aviso-sincronizar"), sairao = imp.sairao || [];
+  if (aviso) aviso.innerHTML = !imp.linhas.length || !sairao.length ? ""
+    : sinc ? `<div class="msg warn"><b>${sairao.length}</b> auditoria(s) da base não estão mais no Forms e serão removidas (com cópia de segurança):<ul style="margin:6px 0 0 18px">${sairao.slice(0,10).map(r=>`<li>${esc(descAuditoria(r))}</li>`).join("")}${sairao.length>10?`<li>… e mais ${sairao.length-10}</li>`:""}</ul></div>`
+    : `<div class="msg info">${sairao.length} auditoria(s) da base não estão neste arquivo e continuarão no painel.</div>`;
   $("#imp-status").textContent = demo ? "Pré-visualização: o Supabase ainda não foi configurado (config.js)." : "";
 }
 
@@ -708,13 +711,14 @@ async function substituirBase(linhas){   // lista vazia = apagar tudo
 }
 
 async function enviarBase(){
-  const subst = modoImp() === "substituir", total = imp.linhas.length;
+  const total = imp.linhas.length, sairao = imp.sairao || [];
+  const subst = modoImp() === "sincronizar" && sairao.length > 0;   // nada a remover = só upsert
   if (imp.faltam.length && !confirm(`Atenção: o arquivo não tem a(s) pergunta(s):\n\n• ${imp.faltam.join("\n• ")}\n\nElas ficarão em branco e contam 0 ponto. Enviar mesmo assim?`)) return;
-  if (subst && !confirm(`Substituir toda a base?\n\nAs ${estado.dados.length} auditoria(s) atuais serão removidas (com cópia de segurança) e ficarão só as ${total} deste arquivo.`)) return;
+  if (subst && !confirm(`Remover ${sairao.length} auditoria(s) que não estão mais no Forms?\n\n• ${sairao.slice(0,10).map(descAuditoria).join("\n• ")}${sairao.length>10?`\n• … e mais ${sairao.length-10}`:""}\n\nFica uma cópia de segurança no banco.`)) return;
   const btn = $("#enviar"); btn.disabled = true;
   try {
     if (subst) {
-      $("#imp-status").textContent = `Substituindo a base (${total} auditorias)…`;
+      $("#imp-status").textContent = `Atualizando a base (${total} auditorias)…`;
       await substituirBase(imp.linhas);
     } else {
       const url = CFG.SUPABASE_URL.replace(/\/$/,"") + "/rest/v1/auditorias?on_conflict=resposta_id";
@@ -726,8 +730,8 @@ async function enviarBase(){
       }
     }
     Object.assign(estado, await carregarSupabase()); render();
-    imp.linhas = []; $("#arquivo").value = "";
-    $("#previa").innerHTML = `<div class="msg ok">✔ ${subst ? `Base substituída: agora tem ${total} auditoria(s).` : `${total} auditoria(s) gravada(s).`} O painel já está atualizado.</div>`;
+    imp.linhas = []; imp.sairao = []; $("#arquivo").value = "";
+    $("#previa").innerHTML = `<div class="msg ok">✔ ${total} auditoria(s) gravada(s)${subst ? ` e ${sairao.length} removida(s) por não estarem mais no Forms` : ""}. A base tem agora ${estado.dados.length} auditoria(s).</div>`;
     $("#imp-status").textContent = ""; atualizarBotaoEnviar();
   } catch (e) {
     $("#previa").insertAdjacentHTML("beforeend", `<div class="msg bad" style="margin-top:10px">Não foi possível enviar: ${esc(e.message)}${subst ? " A base não foi alterada." : ""}</div>`);
