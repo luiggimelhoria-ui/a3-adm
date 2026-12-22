@@ -92,13 +92,15 @@ incluir e atualizar auditorias (apagar não é permitido). Foi uma escolha do do
 do painel; para voltar a exigir login, veja o histórico das migrações em
 `supabase/migrations/`.
 
-Na mesma janela:
+Modos de envio:
 
-- **Substituir toda a base por este arquivo**: apaga o que está na base e deixa
-  só o que vier no Excel. Use quando mudar o Forms (ex.: tirar uma pergunta).
+- **Deixar a base igual ao Forms** (padrão): inclui as novas, atualiza as
+  existentes e **remove as auditorias que foram excluídas do Forms**. A prévia
+  lista quais vão sair e o envio pede confirmação.
+- **Só adicionar e atualizar**: não remove nada. Use para um arquivo parcial.
 - **Apagar tudo…**: esvazia a base (pede para digitar `APAGAR`).
 
-Nos dois casos o que sai vai antes para a tabela `auditorias_backup` (não
+Sempre que algo sai da base, vai antes para a tabela `auditorias_backup` (não
 aparece no site). Se o arquivo tiver erro, nada é apagado. Para recuperar um
 backup, peça pelo SQL Editor / Claude.
 
