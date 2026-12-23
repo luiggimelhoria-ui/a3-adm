@@ -473,7 +473,7 @@ function svgRadar(series){
   for (const v of [1,2,3,4]) { const [x,y] = pos(0,v); g += `<text x="${x+4}" y="${y-3}" font-size="10" fill="var(--muted)">${v}</text>`; }
   for (const s of series) {
     const pts = s.medias.map((m,i)=>pos(i, m.media ?? 0));
-    g += `<polygon points="${pts.map(p=>p.map(n=>n.toFixed(1)).join(",")).join(" ")}" fill="${s.preenche ? "var(--bar)" : "none"}" fill-opacity=".12" stroke="${s.cor}" stroke-width="2" ${s.tracejado ? 'stroke-dasharray="4 3"' : ""} stroke-linejoin="round"/>`;
+    g += `<polygon points="${pts.map(p=>p.map(n=>n.toFixed(1)).join(",")).join(" ")}" fill="${s.preenche ? "var(--bar)" : "none"}" fill-opacity=".12" stroke="${s.cor}" stroke-width="2" stroke-linejoin="round"/>`;
     if (s.pontos) pts.forEach((p,i)=>{ const m = s.medias[i];
       g += `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${m.media!=null && m.media<NOTA_MINIMA ? "var(--bad)" : s.cor}" stroke="var(--surface)" stroke-width="1.5"/>
             <circle cx="${p[0]}" cy="${p[1]}" r="12" fill="transparent" data-dica="Pergunta ${m.numero} · ${esc(m.titulo)}: média ${m.media==null?"—":fmtN(m.media,2)} · ${m.abaixo3} de ${m.n} resposta(s) abaixo de 3"/>`; });
@@ -525,11 +525,9 @@ function render(){
   // radar + prioridades
   const medias = mediasPorPergunta(linhas);
   const series = [{medias, cor:"var(--bar)", preenche:true, pontos:true}];
-  if (temFiltro()) series.unshift({medias: mediasPorPergunta(estado.dados), cor:"var(--ref)", tracejado:true});
   $("#radar").innerHTML = linhas.length ? svgRadar(series) : `<div class="vazio">Nenhuma auditoria com esses filtros</div>`;
   $("#radar-leg").innerHTML = linhas.length ? `
     <span><i style="border-color:var(--bar)"></i>${temFiltro() ? "Seleção atual" : "Todas as auditorias"}</span>
-    ${temFiltro() ? `<span><i style="border-color:var(--ref);border-top-style:dashed"></i>Todas as auditorias</span>` : ""}
     <span style="color:var(--bad)">★ crítica: precisa de nota ≥ 3</span>` : "";
 
   // "Onde agir primeiro": só críticas com média abaixo de 3 (nota 3 já passa).
